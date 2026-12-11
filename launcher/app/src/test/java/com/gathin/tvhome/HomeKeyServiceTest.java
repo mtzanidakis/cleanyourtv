@@ -99,4 +99,18 @@ public class HomeKeyServiceTest {
         assertFalse(HomeKeyService.redirectAgain(false, true, 2));
         assertFalse(HomeKeyService.redirectAgain(false, false, 0));
     }
+
+    @Test public void aPaneOfAnAppBeingLeftKeepsTheSecondLook() {
+        // Moonfin's FrameLayout, 0.8 s after Home: no activity, of a package the launcher can read.
+        assertTrue(HomeKeyService.paneNotActivity(false, false, true));
+        // The stock launcher's own panes, readable or not.
+        assertTrue(HomeKeyService.paneNotActivity(false, true, false));
+    }
+
+    @Test public void anActivityOrAHiddenPackageStillCancelsIt() {
+        assertFalse(HomeKeyService.paneNotActivity(true, false, true));
+        assertFalse(HomeKeyService.paneNotActivity(true, true, true));
+        // Hidden by package visibility: "not found" says nothing about whether it is an activity.
+        assertFalse(HomeKeyService.paneNotActivity(false, false, false));
+    }
 }

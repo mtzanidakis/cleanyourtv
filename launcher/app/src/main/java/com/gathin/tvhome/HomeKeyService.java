@@ -362,21 +362,38 @@ public class HomeKeyService extends AccessibilityService {
         CharSequence cls = event.getClassName();
         if (!stockHome.isEmpty() && cls != null && stockHome.contains(cls.toString())) {
             redirectFromStockHome();
-        } else if (!isOwnHome(event.getPackageName(), cls) && !isStockHomePanel(event.getPackageName(), cls)) {
-            // Any other window (an app, a panel, the quick panel): the person moved on, so no second look.
+        } else if (!isOwnHome(event.getPackageName(), cls) && !isPane(event.getPackageName(), cls)) {
+            // Any other window (an app, the quick panel, a system screen): the person moved on, so no second look.
             otherWindowSinceRedirect = true;
         }
     }
 
-    /** A view or dialog of the stock launcher, not one of its activities: its home screen is still what is in front. */
-    private boolean isStockHomePanel(CharSequence pkg, CharSequence cls) {
-        if (pkg == null || cls == null || !stockHomePackage.contentEquals(pkg)) return false;
+    /** A view, pane or dialog, not an activity, so nothing was opened: of the stock launcher, whose home screen is
+     *  then still what is in front, or of an app. The app being left sends one on its way out (Moonfin: a
+     *  FrameLayout 0.8 s after Home), which used to cancel the second look in the one case it is there for. */
+    private boolean isPane(CharSequence pkg, CharSequence cls) {
+        if (pkg == null || cls == null) return false;
+        PackageManager pm = getPackageManager();
+        boolean activity = true;
         try {
-            getPackageManager().getActivityInfo(new ComponentName(stockHomePackage, cls.toString()), 0);
-            return false;
+            pm.getActivityInfo(new ComponentName(pkg.toString(), cls.toString()), 0);
         } catch (PackageManager.NameNotFoundException notAnActivity) {
-            return true;
+            activity = false;
         }
+        boolean seen = true;
+        try {
+            pm.getApplicationInfo(pkg.toString(), 0);
+        } catch (PackageManager.NameNotFoundException hidden) {
+            seen = false;
+        }
+        return paneNotActivity(activity, stockHomePackage.contentEquals(pkg), seen);
+    }
+
+    /** A class that is no activity of its package is a pane only when the package can be read at all: one hidden by
+     *  package visibility (a system screen with no launcher entry) answers "not found" for its activities too, and
+     *  such a window still counts as the person moving on. The stock launcher is taken at its word either way. */
+    static boolean paneNotActivity(boolean activity, boolean stockPackage, boolean packageSeen) {
+        return !activity && (stockPackage || packageSeen);
     }
 
     private boolean isOwnHome(CharSequence pkg, CharSequence cls) {
